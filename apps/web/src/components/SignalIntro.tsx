@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { TranslationStrings, UiLang } from '../i18n/translations';
 
 export type InitStage = 'connecting' | 'providers' | 'sessions' | 'ready';
@@ -22,6 +22,8 @@ export function SignalIntro({
 }: SignalIntroProps) {
   const [exiting, setExiting] = useState(false);
   const [minElapsed, setMinElapsed] = useState(false);
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
 
   const minDurationMs = reducedMotion ? 450 : variant === 'returning' ? 900 : 2550;
 
@@ -30,19 +32,29 @@ export function SignalIntro({
     return () => window.clearTimeout(timer);
   }, [minDurationMs]);
 
+  // Trigger exit transition once both minimum choreography and real initialization complete.
   useEffect(() => {
     if (minElapsed && initStage === 'ready' && !exiting) {
       setExiting(true);
-      const doneTimer = window.setTimeout(() => onComplete(), reducedMotion ? 200 : 420);
-      return () => window.clearTimeout(doneTimer);
     }
-    return undefined;
-  }, [minElapsed, initStage, exiting, onComplete, reducedMotion]);
+  }, [minElapsed, initStage, exiting]);
+
+  // Dedicated exit timer effect — never cancels itself when `exiting` transitions to true.
+  useEffect(() => {
+    if (!exiting) return undefined;
+    const doneTimer = window.setTimeout(
+      () => onCompleteRef.current(),
+      reducedMotion ? 160 : 380,
+    );
+    return () => window.clearTimeout(doneTimer);
+  }, [exiting, reducedMotion]);
 
   const handleSkip = () => {
-    if (exiting) return;
+    if (exiting) {
+      onCompleteRef.current();
+      return;
+    }
     setExiting(true);
-    window.setTimeout(() => onComplete(), 160);
   };
 
   useEffect(() => {
@@ -78,7 +90,6 @@ export function SignalIntro({
             xmlns="http://www.w3.org/2000/svg"
             aria-hidden="true"
           >
-            {/* Outer convergence filaments connecting ambient nodes to the chamfered emblem */}
             <line
               x1="14"
               y1="38"
@@ -124,7 +135,6 @@ export function SignalIntro({
               style={{ ['--dash' as string]: '45', ['--delay' as string]: '0.5s' }}
             />
 
-            {/* Precision lock-in ring */}
             <polygon
               points="43,16 105,16 132,43 132,105 105,132 43,132 16,105 16,43"
               stroke="var(--accent)"
@@ -132,7 +142,6 @@ export function SignalIntro({
               className="signal-lock-ring"
             />
 
-            {/* Primary chamfered architectural frame */}
             <polygon
               points="43,16 105,16 132,43 132,105 105,132 43,132 16,105 16,43"
               fill="var(--accent)"
@@ -143,7 +152,6 @@ export function SignalIntro({
               style={{ ['--dash' as string]: '340' }}
             />
 
-            {/* HASKA Agent geometric H-signal conduits */}
             <path
               d="M48 44V104"
               stroke="var(--accent)"
@@ -177,13 +185,11 @@ export function SignalIntro({
               style={{ ['--dash' as string]: '40', ['--delay' as string]: '0.98s' }}
             />
 
-            {/* Outer ambient nodes */}
             <circle cx="14" cy="38" r="2.6" fill="var(--accent)" className="signal-node" style={{ ['--delay' as string]: '0.16s' }} />
             <circle cx="134" cy="38" r="2.6" fill="var(--accent)" className="signal-node" style={{ ['--delay' as string]: '0.22s' }} />
             <circle cx="14" cy="110" r="2.6" fill="var(--accent)" className="signal-node" style={{ ['--delay' as string]: '0.28s' }} />
             <circle cx="134" cy="110" r="2.6" fill="var(--accent)" className="signal-node" style={{ ['--delay' as string]: '0.34s' }} />
 
-            {/* Core symbol vertex nodes */}
             <circle cx="48" cy="44" r="4.2" fill="var(--text-primary)" className="signal-node" style={{ ['--delay' as string]: '0.52s' }} />
             <circle cx="100" cy="44" r="4.2" fill="var(--text-primary)" className="signal-node" style={{ ['--delay' as string]: '0.58s' }} />
             <circle cx="48" cy="104" r="4.2" fill="var(--text-primary)" className="signal-node" style={{ ['--delay' as string]: '0.64s' }} />
