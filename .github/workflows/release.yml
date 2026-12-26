@@ -32,8 +32,8 @@ jobs:
         env:
           HASKA_VAULT_BACKEND: file
         run: |
-          pnpm typecheck
           pnpm build
+          pnpm typecheck
           pnpm audit:licenses
           pnpm audit:secrets
           pnpm test

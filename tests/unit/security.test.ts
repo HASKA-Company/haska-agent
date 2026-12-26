@@ -103,10 +103,19 @@ describe('Security Layer Unit Tests', () => {
     const outsideSecret = path.join(tmpRoot, 'outside-secret.txt');
     fs.writeFileSync(outsideSecret, 'top-secret', 'utf8');
     const symlinkPath = path.join(workspace, 'escape-link.txt');
-    fs.symlinkSync(outsideSecret, symlinkPath);
-
-    const symCheck = validatePathAccess('escape-link.txt', workspace, 'workspace', 'read');
-    expect(symCheck.allowed).toBe(false);
+    let symlinkCreated = false;
+    try {
+      fs.symlinkSync(outsideSecret, symlinkPath);
+      symlinkCreated = true;
+    } catch (err) {
+      if (process.platform !== 'win32' || (err as NodeJS.ErrnoException).code !== 'EPERM') {
+        throw err;
+      }
+    }
+    if (symlinkCreated) {
+      const symCheck = validatePathAccess('escape-link.txt', workspace, 'workspace', 'read');
+      expect(symCheck.allowed).toBe(false);
+    }
 
     // Protected sibling agent configs & SSH directories are blocked even in full_access
     const claudeDir = path.join(os.homedir(), '.claude', 'settings.json');

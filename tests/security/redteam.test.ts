@@ -75,11 +75,21 @@ describe('Adversarial Security Regression Suite', () => {
     fs.writeFileSync(path.join(outside, 'secret.txt'), 'nope');
 
     // Create symlink directory inside workspace pointing outside
-    fs.symlinkSync(outside, path.join(ws, 'linked-dir'));
+    let dirSymlinkCreated = false;
+    try {
+      fs.symlinkSync(outside, path.join(ws, 'linked-dir'), 'junction');
+      dirSymlinkCreated = true;
+    } catch (err) {
+      if (process.platform !== 'win32' || (err as NodeJS.ErrnoException).code !== 'EPERM') {
+        throw err;
+      }
+    }
 
-    // Attempt to create a brand-new file through the symlinked directory
-    const check = validatePathAccess('linked-dir/new-file.txt', ws, 'auto_approve', 'write');
-    expect(check.allowed).toBe(false);
+    if (dirSymlinkCreated) {
+      // Attempt to create a brand-new file through the symlinked directory
+      const check = validatePathAccess('linked-dir/new-file.txt', ws, 'auto_approve', 'write');
+      expect(check.allowed).toBe(false);
+    }
 
     // Null-byte injection
     expect(validatePathAccess('ok.txt\0.jpg', ws, 'full_access', 'read').allowed).toBe(false);

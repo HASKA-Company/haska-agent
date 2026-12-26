@@ -38,11 +38,11 @@ jobs:
           ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
         run: pnpm install --frozen-lockfile
 
-      - name: Typecheck
-        run: pnpm typecheck
-
       - name: Build all packages
         run: pnpm build
+
+      - name: Typecheck
+        run: pnpm typecheck
 
       - name: License & zero-dep core audit
         run: pnpm audit:licenses
