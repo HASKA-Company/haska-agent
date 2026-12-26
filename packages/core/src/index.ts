@@ -16,6 +16,7 @@ export * from './providers/registry.js';
 export * from './providers/capabilities.js';
 export * from './providers/sse.js';
 export * from './providers/pricing.js';
+export * from './providers/errors.js';
 export * from './providers/client.js';
 export * from './providers/protocols/anthropic-messages.js';
 export * from './providers/protocols/openai-chat.js';

@@ -30,7 +30,7 @@ const ANSI = {
 
 function formatBanner(session: SessionState): string {
   return [
-    `${ANSI.bold}${ANSI.cyan}HASKA Agent${ANSI.reset} ${ANSI.dim}v0.1.0${ANSI.reset}`,
+    `${ANSI.bold}${ANSI.cyan}HASKA Agent${ANSI.reset} ${ANSI.dim}v0.2.0 — Your Models. Your Tools. Your Control.${ANSI.reset}`,
     `${ANSI.dim}Workspace:${ANSI.reset} ${session.workspaceRoot}`,
     `${ANSI.dim}Provider:${ANSI.reset} ${session.providerId} (${session.protocol})  ${ANSI.dim}Model:${ANSI.reset} ${session.modelId}`,
     `${ANSI.dim}Effort:${ANSI.reset} ${session.reasoningEffort}  ${ANSI.dim}Profile:${ANSI.reset} ${session.performanceProfile}  ${ANSI.dim}Mode:${ANSI.reset} ${session.permissionMode}`,
@@ -68,7 +68,10 @@ export function renderAgentEventToStdout(ev: AgentEvent, showThinking = false): 
   } else if (ev.type === 'warning') {
     process.stdout.write(`\n${ANSI.yellow}[warning] ${ev.message}${ANSI.reset}\n`);
   } else if (ev.type === 'error') {
-    process.stdout.write(`\n${ANSI.red}[error] ${ev.message}${ANSI.reset}\n`);
+    process.stdout.write(`\n${ANSI.red}[error:${ev.code}] ${ev.message}${ANSI.reset}\n`);
+    if (ev.actionHint) {
+      process.stdout.write(`${ANSI.yellow}  hint: ${ev.actionHint}${ANSI.reset}\n`);
+    }
   } else if (ev.type === 'cancelled') {
     process.stdout.write(`\n${ANSI.yellow}[cancelled] ${ev.reason}${ANSI.reset}\n`);
   } else if (ev.type === 'turn_end') {
@@ -125,6 +128,7 @@ export async function runInteractiveRepl(
             '  /usage                     Show token usage and estimated cost',
             '  /skills                    List discovered SKILL.md skills',
             '  /sessions                  List recent sessions',
+            '  /stop                      Emergency stop (halt tasks & revert to Workspace mode)',
             '  /clear                     Start a fresh session',
             '  /exit                      Quit HASKA Agent',
             '',
@@ -251,6 +255,15 @@ export async function runInteractiveRepl(
         for (const s of sessions) {
           process.stdout.write(`${s.id}  ${s.updatedAt.slice(0, 19)}  [${s.providerId}/${s.modelId}]  ${s.title}\n`);
         }
+        continue;
+      }
+
+      if (trimmed === '/stop') {
+        const res = await engine.emergencyStop({ sessionId: session.id, revertToSafeMode: true });
+        session = engine.store.loadSession(session.id) ?? session;
+        process.stdout.write(
+          `${ANSI.yellow}Emergency Stop complete (aborted: ${res.abortedSessions}, stopped bg tasks: ${res.stoppedBackgroundTasks}, mode -> workspace).${ANSI.reset}\n`,
+        );
         continue;
       }
 

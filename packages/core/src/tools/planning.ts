@@ -46,5 +46,50 @@ export function createPlanningTools(): RegisteredTool[] {
         return `Plan updated (${normalized.length} steps: ${normalized.filter((s) => s.status === 'done').length} done).`;
       },
     },
+
+    {
+      definition: {
+        name: 'verify_task',
+        description:
+          'Record a structured verification checklist before completing a task (checks run, evidence observed, and pass/fail status).',
+        riskCategory: 'plan',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            checks: {
+              type: 'array',
+              description: 'List of concrete verification checks performed.',
+              items: {
+                type: 'object',
+                properties: {
+                  name: { type: 'string' },
+                  passed: { type: 'boolean' },
+                  evidence: { type: 'string' },
+                },
+                required: ['name', 'passed'],
+              },
+            },
+            summary: { type: 'string', description: 'Concise overall verification summary.' },
+          },
+          required: ['checks'],
+          additionalProperties: false,
+        },
+      },
+      async execute(args) {
+        const checks = Array.isArray(args.checks)
+          ? (args.checks as Array<{ name: string; passed: boolean; evidence?: string }>)
+          : [];
+        const passed = checks.filter((c) => c.passed).length;
+        const failed = checks.length - passed;
+        const lines = [
+          `Verification recorded: ${passed}/${checks.length} checks passed${failed > 0 ? ` (${failed} failed)` : ''}.`,
+          ...checks.map((c) => `- [${c.passed ? 'PASS' : 'FAIL'}] ${c.name}${c.evidence ? ` — ${c.evidence}` : ''}`),
+        ];
+        if (typeof args.summary === 'string' && args.summary.trim()) {
+          lines.push(`Summary: ${args.summary.trim()}`);
+        }
+        return lines.join('\n');
+      },
+    },
   ];
 }

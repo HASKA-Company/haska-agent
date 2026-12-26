@@ -20,7 +20,51 @@ import {
 import { startHaskaServer } from '@haska-agent/server';
 import { renderAgentEventToStdout, runInteractiveRepl } from './repl.js';
 
-const VERSION = '0.1.0';
+const VERSION = '0.2.0';
+
+async function readSecretFromStdin(promptLabel?: string): Promise<string> {
+  if (!process.stdin.isTTY) {
+    const chunks: Buffer[] = [];
+    for await (const chunk of process.stdin) {
+      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
+    }
+    return Buffer.concat(chunks).toString('utf8').trim();
+  }
+
+  return await new Promise<string>((resolve) => {
+    if (promptLabel) process.stdout.write(promptLabel);
+    const stdin = process.stdin;
+    const wasRaw = Boolean(stdin.isRaw);
+    stdin.setRawMode?.(true);
+    stdin.resume();
+    let value = '';
+    const onData = (buf: Buffer) => {
+      const ch = buf.toString('utf8');
+      if (ch === '\r' || ch === '\n') {
+        stdin.setRawMode?.(wasRaw);
+        stdin.pause();
+        stdin.off('data', onData);
+        process.stdout.write('\n');
+        resolve(value.trim());
+      } else if (ch === '\u0003') {
+        stdin.setRawMode?.(wasRaw);
+        stdin.pause();
+        stdin.off('data', onData);
+        process.stdout.write('\n');
+        resolve('');
+      } else if (ch === '\u007f' || ch === '\b') {
+        if (value.length > 0) {
+          value = value.slice(0, -1);
+          process.stdout.write('\b \b');
+        }
+      } else {
+        value += ch;
+        process.stdout.write('*');
+      }
+    };
+    stdin.on('data', onData);
+  });
+}
 
 function parseFlags(argv: string[]): { positionals: string[]; flags: Record<string, string | boolean> } {
   const positionals: string[] = [];
@@ -63,7 +107,7 @@ function printHelp(): void {
       '  haska ui [--port 4317]                 Start local server and open HASKA Studio UI',
       '  haska serve [--port 4317]              Start authenticated local loopback daemon',
       '  haska provider list                    List providers and credential status',
-      '  haska provider set <id> [options]      Configure provider, API key, base URL, protocol, model',
+      '  haska provider set <id> [options]      Configure provider (interactive hidden key prompt or --api-key-stdin)',
       '  haska provider test <id>               Test connection and discover models',
       '  haska session list                     List saved sessions',
       '  haska skills list                      List discovered SKILL.md skills',
@@ -184,7 +228,7 @@ export async function runCli(argv: string[]): Promise<number> {
       if (sub === 'set') {
         const id = positionals[2];
         if (!id) {
-          process.stderr.write('Usage: haska provider set <id> [--api-key <key>] [--base-url <url>] [--protocol <proto>] [--model <model>] [--activate]\n');
+          process.stderr.write('Usage: haska provider set <id> [--api-key-stdin] [--base-url <url>] [--protocol <proto>] [--model <model>] [--activate]\n');
           return 1;
         }
         const cfg = engine.getConfig();
@@ -201,7 +245,22 @@ export async function runCli(argv: string[]): Promise<number> {
           // Allow protocolBaseUrls from template to apply when switching protocol without explicit base-url.
           templated.baseUrl = createProviderConfigFromTemplate(base.templateId, { protocol }).baseUrl;
         }
-        const apiKey = typeof flags['api-key'] === 'string' ? flags['api-key'] : undefined;
+
+        let apiKey: string | undefined;
+        if (flags['api-key-stdin']) {
+          apiKey = await readSecretFromStdin();
+        } else if (typeof process.env.HASKA_API_KEY === 'string' && process.env.HASKA_API_KEY.trim()) {
+          apiKey = process.env.HASKA_API_KEY.trim();
+        } else if (typeof flags['api-key'] === 'string') {
+          process.stderr.write(
+            'Security note: avoid passing --api-key in command-line arguments (visible in shell history/process list). Prefer interactive prompt, --api-key-stdin, or HASKA_API_KEY.\n',
+          );
+          apiKey = flags['api-key'];
+        } else if (templated.requiresApiKey && process.stdin.isTTY && !flags['no-key-prompt']) {
+          const entered = await readSecretFromStdin(`Enter API key for "${templated.name}" (hidden, press Enter to keep current): `);
+          if (entered) apiKey = entered;
+        }
+
         engine.setProviderConfig(templated, apiKey);
         if (flags.activate) {
           engine.updateConfig({

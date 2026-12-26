@@ -16,6 +16,7 @@ import type {
   ToolResultPart,
 } from '../types/index.js';
 import { ProviderClient } from '../providers/client.js';
+import { classifyProviderError } from '../providers/errors.js';
 import {
   resolveEffectiveReasoningEffort,
   resolveModelCapabilities,
@@ -273,6 +274,50 @@ export class AgentEngine {
     if (!ctrl) return false;
     ctrl.abort();
     return true;
+  }
+
+  /**
+   * Emergency Stop: immediately aborts all active turns, terminates all background
+   * task process trees, closes browser sessions, resets sticky session approvals,
+   * and optionally reverts default/active permission modes back to safe Workspace mode.
+   */
+  public async emergencyStop(options?: {
+    sessionId?: string;
+    revertToSafeMode?: boolean;
+  }): Promise<{ abortedSessions: number; stoppedBackgroundTasks: number; revertedToWorkspace: boolean }> {
+    const abortedSessions = this.activeControllers.size;
+    for (const ctrl of this.activeControllers.values()) {
+      ctrl.abort();
+    }
+    this.activeControllers.clear();
+
+    const runningTasks = this.backgroundTasks.list().filter((t) => t.status === 'running').length;
+    this.backgroundTasks.stopAll();
+    this.permissions.clearSessionApprovals();
+    await this.browser.close().catch(() => {});
+
+    let revertedToWorkspace = false;
+    if (options?.revertToSafeMode !== false) {
+      this.updateConfig({ permissionMode: 'workspace' });
+      if (options?.sessionId) {
+        try {
+          this.updateSessionSettings(options.sessionId, { permissionMode: 'workspace' });
+        } catch {
+          // Ignore missing session.
+        }
+      }
+      revertedToWorkspace = true;
+    }
+
+    this.audit.record({
+      sessionId: options?.sessionId,
+      category: 'security',
+      action: 'emergency_stop_triggered',
+      outcome: 'warning',
+      details: { abortedSessions, stoppedBackgroundTasks: runningTasks, revertedToWorkspace },
+    });
+
+    return { abortedSessions, stoppedBackgroundTasks: runningTasks, revertedToWorkspace };
   }
 
   public async runTurn(options: AgentRunOptions): Promise<CanonicalMessage> {
@@ -680,16 +725,28 @@ export class AgentEngine {
         emit({ type: 'cancelled', reason: 'Execution cancelled.' });
       } else {
         stopReason = 'error';
-        const message = redactText(err instanceof Error ? err.message : String(err));
-        emit({ type: 'error', code: 'turn_failed', message });
+        const classified = classifyProviderError(err, effectiveProvider.name, apiKey ? [apiKey] : []);
+        emit({
+          type: 'error',
+          code: classified.code,
+          message: classified.message,
+          retryable: classified.retryable,
+          requiresKeyReplacement: classified.requiresKeyReplacement,
+          actionHint: classified.actionHint,
+        });
         this.audit.record({
           sessionId: session.id,
           category: 'provider',
-          action: 'turn_error',
+          action: `turn_error:${classified.code}`,
           outcome: 'error',
-          details: { providerId: effectiveProvider.id, modelId: session.modelId, message },
+          details: {
+            providerId: effectiveProvider.id,
+            modelId: session.modelId,
+            code: classified.code,
+            message: classified.message,
+          },
         });
-        throw new Error(message);
+        throw classified;
       }
     } finally {
       options.signal?.removeEventListener('abort', onExternalAbort);

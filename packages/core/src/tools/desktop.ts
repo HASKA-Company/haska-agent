@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { validatePathAccess } from '../security/path-guard.js';
+import { toFsSafePath, validatePathAccess } from '../security/path-guard.js';
 import type { RegisteredTool } from './filesystem.js';
 
 function hasBinary(cmd: string): boolean {
@@ -39,7 +39,7 @@ export function detectDesktopCapabilities(): DesktopCapabilities {
       canScreenshot: ps,
       canInputControl: ps,
       screenshotTool: ps ? 'powershell-dotnet' : null,
-      inputTool: ps ? 'powershell-sendkeys' : null,
+      inputTool: ps ? 'powershell-win32' : null,
     };
   }
   const hasDisplay = Boolean(process.env.DISPLAY || process.env.WAYLAND_DISPLAY);
@@ -95,7 +95,8 @@ export function createDesktopTools(): RegisteredTool[] {
           'write',
         );
         if (!check.allowed) throw new Error(check.reason ?? 'Path denied.');
-        fs.mkdirSync(path.dirname(check.resolvedPath), { recursive: true });
+        const fsTarget = toFsSafePath(check.resolvedPath);
+        fs.mkdirSync(path.dirname(fsTarget), { recursive: true });
 
         if (caps.screenshotTool === 'screencapture') {
           execFileSync('screencapture', ['-x', check.resolvedPath], { timeout: 10_000 });
@@ -108,20 +109,24 @@ export function createDesktopTools(): RegisteredTool[] {
         } else if (caps.screenshotTool === 'maim') {
           execFileSync('maim', [check.resolvedPath], { timeout: 10_000 });
         } else if (caps.screenshotTool === 'powershell-dotnet') {
-          const escaped = check.resolvedPath.replace(/'/g, "''");
           const script = [
             'Add-Type -AssemblyName System.Windows.Forms,System.Drawing',
+            'Add-Type -MemberDefinition "[DllImport(\\"user32.dll\\")] public static extern bool SetProcessDPIAware();" -Name WinDpi -Namespace Haska',
+            '[Haska.WinDpi]::SetProcessDPIAware() | Out-Null',
             '$bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds',
             '$bmp = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height',
             '$g = [System.Drawing.Graphics]::FromImage($bmp)',
             '$g.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)',
-            `$bmp.Save('${escaped}', [System.Drawing.Imaging.ImageFormat]::Png)`,
+            '$bmp.Save($env:HASKA_SHOT_PATH, [System.Drawing.Imaging.ImageFormat]::Png)',
             '$g.Dispose(); $bmp.Dispose()',
           ].join('; ');
-          execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { timeout: 10_000 });
+          execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
+            timeout: 12_000,
+            env: { ...process.env, HASKA_SHOT_PATH: check.resolvedPath },
+          });
         }
 
-        const size = fs.existsSync(check.resolvedPath) ? fs.statSync(check.resolvedPath).size : 0;
+        const size = fs.existsSync(fsTarget) ? fs.statSync(fsTarget).size : 0;
         return `Captured desktop screenshot (${Math.round(size / 1024)} KB) via ${caps.screenshotTool} to ${check.resolvedPath}`;
       },
     },
@@ -174,11 +179,11 @@ export function createDesktopTools(): RegisteredTool[] {
               '-NoProfile',
               '-NonInteractive',
               '-Command',
-              'Get-Process | Where-Object { $_.MainWindowTitle } | Select-Object -First 40 Id,ProcessName,MainWindowTitle | Format-Table -AutoSize',
+              '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; Get-Process | Where-Object { $_.MainWindowTitle } | Select-Object -First 40 Id,ProcessName,MainWindowTitle | Format-Table -AutoSize',
             ],
-            { encoding: 'utf8', timeout: 5000 },
+            { encoding: 'utf8', timeout: 8000 },
           );
-          return out.trim();
+          return out.trim() || 'No visible desktop windows found.';
         }
         throw new Error('Desktop window listing is not available in this environment.');
       },
@@ -188,7 +193,7 @@ export function createDesktopTools(): RegisteredTool[] {
       definition: {
         name: 'desktop_action',
         description:
-          'Perform a desktop GUI action (click x/y, type text, press key/hotkey). Strictly requires Full Access mode and user confirmation.',
+          'Perform a desktop GUI action (click x/y, move x/y, type text, press key/hotkey). Strictly requires Full Access mode and explicit user confirmation.',
         riskCategory: 'desktop',
         inputSchema: {
           type: 'object',
@@ -210,8 +215,8 @@ export function createDesktopTools(): RegisteredTool[] {
           );
         }
         const action = String(args.action ?? '');
-        const x = Number(args.x ?? 0);
-        const y = Number(args.y ?? 0);
+        const x = Math.round(Number(args.x ?? 0));
+        const y = Math.round(Number(args.y ?? 0));
         const text = String(args.text ?? '');
 
         if (caps.inputTool === 'xdotool') {
@@ -241,25 +246,40 @@ export function createDesktopTools(): RegisteredTool[] {
             });
             return `Typed ${text.length} characters via macOS System Events.`;
           }
-          throw new Error(`Action "${action}" on macOS requires Accessibility coordinate helper.`);
+          throw new Error(`Action "${action}" on macOS requires Accessibility coordinate permissions helper.`);
         }
 
-        if (caps.inputTool === 'powershell-sendkeys') {
-          if (action === 'type' || action === 'key') {
-            const escaped = text.replace(/'/g, "''");
-            execFileSync(
-              'powershell.exe',
-              [
-                '-NoProfile',
-                '-NonInteractive',
-                '-Command',
-                `Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('${escaped}')`,
-              ],
-              { timeout: 5000 },
-            );
-            return `Sent desktop input via Windows SendKeys.`;
+        if (caps.inputTool === 'powershell-win32') {
+          if (action === 'move' || action === 'click') {
+            const win32Script = [
+              'Add-Type -MemberDefinition \'[DllImport("user32.dll")] public static extern bool SetCursorPos(int X, int Y); [DllImport("user32.dll")] public static extern void mouse_event(uint dwFlags, uint dx, uint dy, uint dwData, UIntPtr dwExtraInfo);\' -Name WinMouse -Namespace Haska',
+              `[Haska.WinMouse]::SetCursorPos(${x}, ${y}) | Out-Null`,
+              action === 'click'
+                ? '[Haska.WinMouse]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 35; [Haska.WinMouse]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)'
+                : '',
+            ]
+              .filter(Boolean)
+              .join('; ');
+            execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', win32Script], { timeout: 8000 });
+            return action === 'click'
+              ? `Clicked Windows desktop at (${x}, ${y}) via Win32.`
+              : `Moved Windows pointer to (${x}, ${y}) via Win32.`;
           }
-          throw new Error(`Action "${action}" requires Win32 pointer helper on Windows.`);
+          if (action === 'type' || action === 'key') {
+            // Read text strictly via stdin to prevent PowerShell quoting/injection issues.
+            const keyScript = [
+              'Add-Type -AssemblyName System.Windows.Forms',
+              '[Console]::InputEncoding = [System.Text.Encoding]::UTF8',
+              '$payload = [Console]::In.ReadToEnd()',
+              '[System.Windows.Forms.SendKeys]::SendWait($payload)',
+            ].join('; ');
+            execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', keyScript], {
+              input: text,
+              stdio: ['pipe', 'ignore', 'ignore'],
+              timeout: 8000,
+            });
+            return `Sent desktop input (${text.length} chars) via Windows SendKeys.`;
+          }
         }
 
         throw new Error(`Unsupported desktop action: ${action}`);

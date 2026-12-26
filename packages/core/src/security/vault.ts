@@ -40,11 +40,15 @@ function writeFileSecureAtomic(filePath: string, content: string): void {
 function commandAvailable(cmd: string): boolean {
   try {
     const checker = process.platform === 'win32' ? 'where' : 'which';
-    execFileSync(checker, [cmd], { stdio: 'ignore', timeout: 2000 });
+    execFileSync(checker, [cmd], { stdio: 'ignore', timeout: 2500 });
     return true;
   } catch {
     return false;
   }
+}
+
+function resolveWindowsPowerShell(): string {
+  return commandAvailable('powershell.exe') ? 'powershell.exe' : 'pwsh.exe';
 }
 
 export class CredentialVault {
@@ -70,7 +74,7 @@ export class CredentialVault {
     if (process.platform === 'darwin' && commandAvailable('security')) {
       return 'macos-keychain';
     }
-    if (process.platform === 'win32' && commandAvailable('powershell.exe')) {
+    if (process.platform === 'win32' && (commandAvailable('powershell.exe') || commandAvailable('pwsh.exe'))) {
       return 'windows-dpapi';
     }
     if (
@@ -98,11 +102,14 @@ export class CredentialVault {
 
     if (this.backend === 'macos-keychain') {
       try {
-        execFileSync(
-          'security',
-          ['add-generic-password', '-U', '-a', sanitizedId, '-s', SERVICE_NAME, '-w', trimmed],
-          { stdio: 'ignore', timeout: 5000 },
-        );
+        // Use interactive stdin mode (`security -i`) so the secret never appears in process argv.
+        const escapedSecret = trimmed.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+        const cmdLine = `add-generic-password -U -a "${sanitizedId}" -s "${SERVICE_NAME}" -w "${escapedSecret}"\n`;
+        execFileSync('security', ['-i'], {
+          input: cmdLine,
+          stdio: ['pipe', 'ignore', 'ignore'],
+          timeout: 5000,
+        });
         this.recordProviderIndex(sanitizedId, true);
         return;
       } catch {
@@ -126,22 +133,38 @@ export class CredentialVault {
 
     if (this.backend === 'windows-dpapi') {
       try {
-        const b64 = Buffer.from(trimmed, 'utf8').toString('base64');
         const dpapiPath = path.join(this.homeDir, `cred_${sanitizedId}.dpapi`);
+        const tmpPath = `${dpapiPath}.${crypto.randomBytes(4).toString('hex')}.tmp`;
         ensureSecureDir(this.homeDir);
+
+        // Pass the secret strictly via stdin and target paths via env vars:
+        // - Zero secrets in process command-line arguments.
+        // - Safe with spaces & Unicode in user profile paths.
+        // - Explicitly loads System.Security assembly for Windows PowerShell 5.1 compatibility.
         const script = [
-          `$bytes = [Convert]::FromBase64String('${b64}')`,
+          'Add-Type -AssemblyName System.Security',
+          '[Console]::InputEncoding = [System.Text.Encoding]::UTF8',
+          '$secret = [Console]::In.ReadToEnd()',
+          '$bytes = [System.Text.Encoding]::UTF8.GetBytes($secret)',
           '$protected = [System.Security.Cryptography.ProtectedData]::Protect($bytes, $null, [System.Security.Cryptography.DataProtectionScope]::CurrentUser)',
-          `[System.IO.File]::WriteAllBytes('${dpapiPath.replace(/'/g, "''")}', $protected)`,
+          '[System.IO.File]::WriteAllBytes($env:HASKA_DPAPI_TMP, $protected)',
+          'Move-Item -Force -LiteralPath $env:HASKA_DPAPI_TMP -Destination $env:HASKA_DPAPI_TARGET',
         ].join('; ');
-        execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
-          stdio: 'ignore',
-          timeout: 8000,
+
+        execFileSync(resolveWindowsPowerShell(), ['-NoProfile', '-NonInteractive', '-Command', script], {
+          input: trimmed,
+          stdio: ['pipe', 'ignore', 'ignore'],
+          timeout: 10_000,
+          env: {
+            ...process.env,
+            HASKA_DPAPI_TMP: tmpPath,
+            HASKA_DPAPI_TARGET: dpapiPath,
+          },
         });
         this.recordProviderIndex(sanitizedId, true);
         return;
       } catch {
-        // Fall through to encrypted file vault.
+        // Fall through to encrypted file vault if DPAPI is unavailable in a restricted container.
       }
     }
 
@@ -188,15 +211,20 @@ export class CredentialVault {
       if (fs.existsSync(dpapiPath)) {
         try {
           const script = [
-            `$protected = [System.IO.File]::ReadAllBytes('${dpapiPath.replace(/'/g, "''")}')`,
+            'Add-Type -AssemblyName System.Security',
+            '$protected = [System.IO.File]::ReadAllBytes($env:HASKA_DPAPI_TARGET)',
             '$bytes = [System.Security.Cryptography.ProtectedData]::Unprotect($protected, $null, [System.Security.Cryptography.DataProtectionScope]::CurrentUser)',
             '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8',
-            '[System.Text.Encoding]::UTF8.GetString($bytes)',
+            '[Console]::Out.Write([System.Text.Encoding]::UTF8.GetString($bytes))',
           ].join('; ');
-          const val = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
+          const val = execFileSync(resolveWindowsPowerShell(), ['-NoProfile', '-NonInteractive', '-Command', script], {
             encoding: 'utf8',
             stdio: ['ignore', 'pipe', 'ignore'],
-            timeout: 8000,
+            timeout: 10_000,
+            env: {
+              ...process.env,
+              HASKA_DPAPI_TARGET: dpapiPath,
+            },
           }).trim();
           if (val) {
             registerSecretForRedaction(val);

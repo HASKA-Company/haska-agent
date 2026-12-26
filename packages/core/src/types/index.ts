@@ -270,7 +270,14 @@ export type AgentEvent =
   | { type: 'compaction'; beforeMessages: number; afterMessages: number; summaryChars: number }
   | { type: 'subagent_event'; subagentId: string; role: string; event: AgentEvent }
   | { type: 'warning'; code: string; message: string }
-  | { type: 'error'; code: string; message: string; retryable?: boolean }
+  | {
+      type: 'error';
+      code: string;
+      message: string;
+      retryable?: boolean;
+      requiresKeyReplacement?: boolean;
+      actionHint?: string;
+    }
   | { type: 'cancelled'; reason: string }
   | {
       type: 'turn_end';
@@ -318,6 +325,8 @@ export interface HaskaConfig {
   permissionMode: PermissionMode;
   language: Language;
   theme: 'light' | 'dark' | 'system';
+  motionPreference?: 'auto' | 'full' | 'reduced' | 'off';
+  introCompleted?: boolean;
   providers: Record<string, ProviderConfig>;
   mcpServers: McpServerConfig[];
   networkPolicy: NetworkPolicyConfig;
