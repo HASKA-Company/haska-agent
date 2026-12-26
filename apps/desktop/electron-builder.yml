@@ -1,6 +1,5 @@
 appId: com.haska.agent
 productName: HASKA Agent
-executableName: haska-agent
 copyright: Copyright © 2026 HASKA Company
 asar: true
 npmRebuild: false
@@ -52,6 +51,7 @@ nsis:
 portable:
   artifactName: "haska-agent-win-x64-portable.${ext}"
 linux:
+  executableName: haska-agent
   category: Development
   icon: build/icon.png
   maintainer: HASKA Company <security@haska.company>

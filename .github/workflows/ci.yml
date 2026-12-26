@@ -62,7 +62,6 @@ jobs:
 
   windows-installer-smoke:
     name: Windows Setup, Portable, Update & Uninstall Smoke Test
-    needs: verify
     runs-on: windows-latest
     steps:
       - name: Checkout
@@ -93,7 +92,6 @@ jobs:
 
   linux-desktop-smoke:
     name: Linux Desktop Packaging & Headless Launch Smoke Test
-    needs: verify
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

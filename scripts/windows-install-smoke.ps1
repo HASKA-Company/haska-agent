@@ -11,35 +11,56 @@ $PortableExe = Join-Path $ReleaseDir "haska-agent-win-x64-portable.exe"
 if (-not (Test-Path $SetupExe)) { throw "Missing setup installer: $SetupExe" }
 if (-not (Test-Path $PortableExe)) { throw "Missing portable executable: $PortableExe" }
 
-$InstallDir = Join-Path $env:LOCALAPPDATA "Programs\HASKA Agent"
-$InstalledExe = Join-Path $InstallDir "HASKA Agent.exe"
-$UninstallerExe = Join-Path $InstallDir "Uninstall HASKA Agent.exe"
 $UserDataDir = Join-Path $env:USERPROFILE ".haska-agent"
 
-Write-Host "=== 1. Clean Silent User-Level Setup Installation (No Admin Required) ==="
-$p = Start-Process -FilePath $SetupExe -ArgumentList "/S" -Wait -PassThru
+Write-Host "=== 1. Clean Silent User-Level Setup Installation (/currentuser /S, No Admin Required) ==="
+$p = Start-Process -FilePath $SetupExe -ArgumentList "/currentuser", "/S" -Wait -PassThru
 if ($p.ExitCode -ne 0) { throw "Setup installer failed with exit code $($p.ExitCode)" }
+Start-Sleep -Seconds 2
 
-if (-not (Test-Path $InstalledExe)) { throw "Installed executable not found at $InstalledExe" }
-if (-not (Test-Path $UninstallerExe)) { throw "Uninstaller not found at $UninstallerExe" }
-Write-Host "PASS: Installed executable & uninstaller present at $InstallDir"
+Write-Host "=== 2. Verify Windows HKCU Uninstall Registry, Install Directory & Start Menu Shortcut ==="
+$RegEntries = @(Get-ChildItem "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall" -ErrorAction SilentlyContinue |
+  ForEach-Object { Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue } |
+  Where-Object { $_.DisplayName -like "*HASKA Agent*" })
+if ($RegEntries.Count -eq 0) {
+  throw "Windows HKCU Uninstall registry entry not found for HASKA Agent."
+}
+$Reg = $RegEntries[0]
+Write-Host "PASS: Uninstall registry verified (DisplayName=$($Reg.DisplayName), Publisher=$($Reg.Publisher), Version=$($Reg.DisplayVersion))"
 
-Write-Host "=== 2. Verify Start Menu Shortcut & Windows Uninstall Registry ==="
-$StartMenuDir = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\HASKA"
-$ShortcutPath = Join-Path $StartMenuDir "HASKA Agent.lnk"
-if (-not (Test-Path $ShortcutPath)) {
-  $AltShortcut = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\HASKA Agent.lnk"
-  if (-not (Test-Path $AltShortcut)) { throw "Start Menu shortcut not found in $StartMenuDir or Programs root." }
-  Write-Host "PASS: Start Menu shortcut verified at $AltShortcut"
-} else {
-  Write-Host "PASS: Start Menu shortcut verified at $ShortcutPath"
+$InstallDir = $Reg.InstallLocation
+if (-not $InstallDir -and $Reg.UninstallString) {
+  $UnStr = $Reg.UninstallString -replace '^"([^"]+)".*$', '$1'
+  $InstallDir = Split-Path -Parent $UnStr
+}
+if (-not $InstallDir -or -not (Test-Path $InstallDir)) {
+  throw "Could not resolve installed directory from HKCU registry. InstallLocation=$($Reg.InstallLocation), UninstallString=$($Reg.UninstallString)"
+}
+if (-not ($InstallDir.StartsWith($env:LOCALAPPDATA, [System.StringComparison]::OrdinalIgnoreCase))) {
+  throw "Expected user-level install under $($env:LOCALAPPDATA), got: $InstallDir"
 }
 
-$RegEntries = Get-ChildItem "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall" -ErrorAction SilentlyContinue |
-  ForEach-Object { Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue } |
-  Where-Object { $_.DisplayName -like "*HASKA Agent*" }
-if (-not $RegEntries) { throw "Windows HKCU Uninstall registry entry not found for HASKA Agent." }
-Write-Host "PASS: Uninstall registry verified (DisplayName=$($RegEntries[0].DisplayName), Publisher=$($RegEntries[0].Publisher), Version=$($RegEntries[0].DisplayVersion))"
+$InstalledExe = Join-Path $InstallDir "HASKA Agent.exe"
+if (-not (Test-Path $InstalledExe)) {
+  $AltExe = Get-ChildItem -Path $InstallDir -Filter "*.exe" | Where-Object { $_.Name -notlike "Uninstall*" } | Select-Object -First 1
+  if (-not $AltExe) { throw "Installed application executable not found in $InstallDir" }
+  $InstalledExe = $AltExe.FullName
+}
+$UninstallerExe = (Get-ChildItem -Path $InstallDir -Filter "Uninstall*.exe" | Select-Object -First 1).FullName
+if (-not $UninstallerExe -or -not (Test-Path $UninstallerExe)) {
+  throw "Uninstaller not found in $InstallDir"
+}
+Write-Host "PASS: User-level install verified at $InstallDir (exe=$(Split-Path -Leaf $InstalledExe), uninstaller=$(Split-Path -Leaf $UninstallerExe))"
+
+$StartMenuCandidates = @(
+  (Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\HASKA\HASKA Agent.lnk"),
+  (Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\HASKA Agent.lnk")
+)
+$FoundShortcut = $StartMenuCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+if (-not $FoundShortcut) {
+  throw "Start Menu shortcut not found in $($StartMenuCandidates -join ' or ')"
+}
+Write-Host "PASS: Start Menu shortcut verified at $FoundShortcut"
 
 Write-Host "=== 3. Launch Installed Application (--smoke-verify) & Verify Persistence ==="
 $SmokeJsonFile = Join-Path ([System.IO.Path]::GetTempPath()) "haska-installed-smoke.json"
@@ -80,7 +101,7 @@ try {
 }
 
 Write-Host "=== 5. Verify In-Place Application Update Preserves User Data ==="
-$pUpd = Start-Process -FilePath $SetupExe -ArgumentList "/S" -Wait -PassThru
+$pUpd = Start-Process -FilePath $SetupExe -ArgumentList "/currentuser", "/S" -Wait -PassThru
 if ($pUpd.ExitCode -ne 0) { throw "In-place update failed with exit code $($pUpd.ExitCode)" }
 if ((Get-Content $SentinelPath -Raw).Trim() -ne "preserve-me-across-update-and-uninstall") {
   throw "In-place update lost user data!"
@@ -88,19 +109,20 @@ if ((Get-Content $SentinelPath -Raw).Trim() -ne "preserve-me-across-update-and-u
 Write-Host "PASS: In-place update preserved existing user data and sessions."
 
 Write-Host "=== 6. Verify Default Safe Uninstallation Preserves User Data ==="
-$pUn1 = Start-Process -FilePath $UninstallerExe -ArgumentList "/S" -Wait -PassThru
+$pUn1 = Start-Process -FilePath $UninstallerExe -ArgumentList "/currentuser", "/S" -Wait -PassThru
 if ($pUn1.ExitCode -ne 0) { throw "Uninstaller failed with exit code $($pUn1.ExitCode)" }
-Start-Sleep -Seconds 2
+Start-Sleep -Seconds 3
 if (Test-Path $InstalledExe) { throw "Installed executable still exists after uninstall." }
 if (-not (Test-Path $SentinelPath)) { throw "Default uninstall deleted user data! User data must be preserved unless explicitly purged." }
 Write-Host "PASS: Default uninstall cleanly removed app while preserving $UserDataDir."
 
 Write-Host "=== 7. Verify Explicit Complete Data Removal (/PURGEDATA) ==="
-$pRe = Start-Process -FilePath $SetupExe -ArgumentList "/S" -Wait -PassThru
+$pRe = Start-Process -FilePath $SetupExe -ArgumentList "/currentuser", "/S" -Wait -PassThru
 if ($pRe.ExitCode -ne 0) { throw "Reinstall failed with exit code $($pRe.ExitCode)" }
-$pUn2 = Start-Process -FilePath $UninstallerExe -ArgumentList "/S /PURGEDATA" -Wait -PassThru
-if ($pUn2.ExitCode -ne 0) { throw "Purge uninstall failed with exit code $($pUn2.ExitCode)" }
 Start-Sleep -Seconds 2
+$pUn2 = Start-Process -FilePath $UninstallerExe -ArgumentList "/currentuser", "/S", "/PURGEDATA" -Wait -PassThru
+if ($pUn2.ExitCode -ne 0) { throw "Purge uninstall failed with exit code $($pUn2.ExitCode)" }
+Start-Sleep -Seconds 3
 if (Test-Path $UserDataDir) { throw "Expected complete data removal of $UserDataDir with /PURGEDATA." }
 Write-Host "PASS: Explicit /PURGEDATA uninstall completely removed $UserDataDir."
 Write-Host "ALL WINDOWS INSTALLER, PORTABLE, UPDATE & UNINSTALL SMOKE CHECKS PASSED!"
