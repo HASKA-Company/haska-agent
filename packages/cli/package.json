@@ -1,0 +1,21 @@
+{
+  "name": "@haska-agent/cli",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "haska": "./dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && chmod +x dist/index.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@haska-agent/core": "workspace:*",
+    "@haska-agent/server": "workspace:*"
+  },
+  "files": ["dist"]
+}

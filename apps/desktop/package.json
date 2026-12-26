@@ -1,0 +1,26 @@
+{
+  "name": "@haska-agent/desktop",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "private": true,
+  "description": "HASKA Agent Desktop Application",
+  "main": "./dist/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json --noEmit && node scripts/bundle.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "electron .",
+    "dist:linux": "electron-builder --linux AppImage deb --config electron-builder.yml --publish never",
+    "dist:mac": "electron-builder --mac dmg zip --config electron-builder.yml --publish never",
+    "dist:win": "electron-builder --win nsis portable --config electron-builder.yml --publish never",
+    "clean": "rm -rf dist release"
+  },
+  "dependencies": {
+    "@haska-agent/core": "workspace:*",
+    "@haska-agent/server": "workspace:*"
+  },
+  "devDependencies": {
+    "electron": "^35.2.1",
+    "electron-builder": "^26.0.12",
+    "esbuild": "^0.25.12"
+  }
+}
