@@ -82,9 +82,14 @@ export class CdpBrowserSession {
       '--no-default-browser-check',
       '--disable-background-networking',
       '--disable-sync',
+      '--disable-gpu',
+      '--disable-dev-shm-usage',
       '--window-size=1280,800',
-      'about:blank',
     ];
+    if (process.platform === 'linux' && process.env.HASKA_BROWSER_NO_SANDBOX === '1') {
+      args.push('--no-sandbox');
+    }
+    args.push('about:blank');
 
     this.proc = spawn(binary, args, { stdio: ['ignore', 'pipe', 'pipe'] });
 

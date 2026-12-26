@@ -53,6 +53,7 @@ jobs:
       - name: Run unit, integration, E2E & security tests
         env:
           HASKA_VAULT_BACKEND: file
+          HASKA_BROWSER_NO_SANDBOX: "1"
         run: pnpm test
 
       - name: Run performance benchmark (Linux)
