@@ -17,6 +17,7 @@ extraResources:
       - "**/*"
 mac:
   category: public.app-category.developer-tools
+  artifactName: "haska-agent-${version}-mac-${arch}.${ext}"
   target:
     - dmg
     - zip
@@ -29,12 +30,20 @@ win:
       arch:
         - x64
 nsis:
+  artifactName: "haska-agent-${version}-win-${arch}-setup.${ext}"
   oneClick: false
   allowToChangeInstallationDirectory: true
   perMachine: false
+portable:
+  artifactName: "haska-agent-${version}-win-${arch}-portable.${ext}"
 linux:
   category: Development
+  maintainer: HASKA Company <security@haska.company>
   target:
     - AppImage
     - deb
-  maintainer: HASKA Company <security@haska.company>
+appImage:
+  artifactName: "haska-agent-${version}-linux-${arch}.${ext}"
+deb:
+  packageName: haska-agent
+  artifactName: "haska-agent-${version}-linux-${arch}.${ext}"
