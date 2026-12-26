@@ -1,0 +1,130 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  verify-and-package-cli:
+    name: Verify & Package CLI Bundle
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+        run: pnpm install --frozen-lockfile
+
+      - name: Build, test & audit
+        env:
+          HASKA_VAULT_BACKEND: file
+        run: |
+          pnpm typecheck
+          pnpm build
+          pnpm audit:licenses
+          pnpm audit:secrets
+          pnpm test
+
+      - name: Package standalone CLI + Web Studio tarball
+        run: |
+          mkdir -p release-assets/cli-stage/packages/core
+          mkdir -p release-assets/cli-stage/packages/server
+          mkdir -p release-assets/cli-stage/packages/cli
+          mkdir -p release-assets/cli-stage/apps/web
+          cp LICENSE README.md README.ar.md package.json pnpm-workspace.yaml release-assets/cli-stage/
+          cp -r packages/core/dist packages/core/package.json release-assets/cli-stage/packages/core/
+          cp -r packages/server/dist packages/server/package.json release-assets/cli-stage/packages/server/
+          cp -r packages/cli/dist packages/cli/package.json release-assets/cli-stage/packages/cli/
+          cp -r apps/web/dist release-assets/cli-stage/apps/web/
+          # Wire local workspace imports for zero-dependency standalone execution
+          mkdir -p release-assets/cli-stage/node_modules/@haska-agent
+          ln -s ../../packages/core release-assets/cli-stage/node_modules/@haska-agent/core
+          ln -s ../../packages/server release-assets/cli-stage/node_modules/@haska-agent/server
+          tar -czf release-assets/haska-agent-cli.tar.gz -C release-assets/cli-stage .
+          rm -rf release-assets/cli-stage
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cli-bundle
+          path: release-assets/haska-agent-cli.tar.gz
+
+  build-desktop:
+    name: Build Desktop Installer (${{ matrix.os }})
+    needs: verify-and-package-cli
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            cmd: dist:linux
+          - os: macos-latest
+            cmd: dist:mac
+          - os: windows-latest
+            cmd: dist:win
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies (with Electron)
+        run: pnpm install --frozen-lockfile
+
+      - name: Build packages & desktop installer
+        run: |
+          pnpm build
+          pnpm --filter @haska-agent/desktop ${{ matrix.cmd }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.os }}
+          path: |
+            apps/desktop/release/*.AppImage
+            apps/desktop/release/*.deb
+            apps/desktop/release/*.dmg
+            apps/desktop/release/*.zip
+            apps/desktop/release/*.exe
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [verify-and-package-cli, build-desktop]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: all-assets
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        working-directory: all-assets
+        run: sha256sum * > SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          gh release create "$TAG" all-assets/* \
+            --title "HASKA Agent $TAG" \
+            --generate-notes
