@@ -1,5 +1,6 @@
 appId: com.haska.agent
 productName: HASKA Agent
+executableName: haska-agent
 copyright: Copyright © 2026 HASKA Company
 asar: true
 npmRebuild: false

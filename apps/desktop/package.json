@@ -4,6 +4,8 @@
   "license": "Apache-2.0",
   "private": true,
   "description": "HASKA Agent Desktop Application",
+  "author": "HASKA Company",
+  "homepage": "https://github.com/HASKA-Company/haska-agent",
   "main": "./dist/main.js",
   "scripts": {
     "build": "tsc -p tsconfig.json --noEmit && node scripts/bundle.mjs",
