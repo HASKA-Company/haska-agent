@@ -22,7 +22,7 @@
     "@haska-agent/server": "workspace:*"
   },
   "devDependencies": {
-    "electron": "^35.2.1",
+    "electron": "^45.8.2",
     "electron-builder": "^26.0.12",
     "esbuild": "^0.25.12"
   }
