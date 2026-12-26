@@ -6,8 +6,11 @@ asar: true
 npmRebuild: false
 directories:
   output: release
+  buildResources: build
 files:
   - dist/**/*
+  - build/icon.png
+  - build/icon.ico
   - package.json
   - "!node_modules/**/*"
 extraResources:
@@ -17,11 +20,13 @@ extraResources:
       - "**/*"
 mac:
   category: public.app-category.developer-tools
+  icon: build/icon.icns
   artifactName: "haska-agent-${version}-mac-${arch}.${ext}"
   target:
     - dmg
     - zip
 win:
+  icon: build/icon.ico
   target:
     - target: nsis
       arch:
@@ -30,14 +35,25 @@ win:
       arch:
         - x64
 nsis:
-  artifactName: "haska-agent-${version}-win-${arch}-setup.${ext}"
+  artifactName: "haska-agent-win-x64-setup.${ext}"
   oneClick: false
-  allowToChangeInstallationDirectory: true
   perMachine: false
+  allowElevation: true
+  allowToChangeInstallationDirectory: true
+  createStartMenuShortcut: true
+  createDesktopShortcut: true
+  shortcutName: HASKA Agent
+  menuCategory: HASKA
+  deleteAppDataOnUninstall: false
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  installerHeaderIcon: build/icon.ico
+  include: build/installer.nsh
 portable:
-  artifactName: "haska-agent-${version}-win-${arch}-portable.${ext}"
+  artifactName: "haska-agent-win-x64-portable.${ext}"
 linux:
   category: Development
+  icon: build/icon.png
   maintainer: HASKA Company <security@haska.company>
   target:
     - AppImage
