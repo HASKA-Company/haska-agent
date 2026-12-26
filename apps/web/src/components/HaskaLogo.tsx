@@ -1,28 +1,41 @@
 import React from 'react';
 
-export function HaskaLogo({ size = 28 }: { size?: number }) {
+export function HaskaLogo({
+  size = 28,
+  active = false,
+}: {
+  size?: number;
+  active?: boolean;
+}) {
   return (
     <svg
       width={size}
       height={size}
-      viewBox="0 0 32 32"
+      viewBox="0 0 64 64"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
+      className={active ? 'haska-mark haska-mark-active' : 'haska-mark'}
       aria-hidden="true"
     >
-      <path
-        d="M6 2H23L30 9V26C30 28.2091 28.2091 30 26 30H6C3.79086 30 2 28.2091 2 26V6C2 3.79086 3.79086 2 6 2Z"
+      <polygon
+        points="15,4 49,4 60,15 60,49 49,60 15,60 4,49 4,15"
         fill="var(--accent)"
-        fillOpacity="0.16"
-        stroke="var(--accent)"
-        strokeWidth="2"
-      />
-      <path
-        d="M10.5 9V23M21.5 9V23M10.5 16H21.5"
+        fillOpacity="0.12"
         stroke="var(--accent)"
         strokeWidth="2.6"
-        strokeLinecap="round"
       />
+      <path
+        d="M21 17V47M43 17V47M21 32H43M21 17H28M36 47H43"
+        stroke="var(--accent)"
+        strokeWidth="4.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="21" cy="17" r="2.7" fill="var(--text-primary)" />
+      <circle cx="43" cy="17" r="2.7" fill="var(--text-primary)" />
+      <circle cx="21" cy="47" r="2.7" fill="var(--text-primary)" />
+      <circle cx="43" cy="47" r="2.7" fill="var(--text-primary)" />
+      <circle cx="32" cy="32" r="3" fill="var(--accent-hover)" className="haska-mark-core" />
     </svg>
   );
 }

@@ -66,7 +66,12 @@ export function ProviderModal({
   const [testing, setTesting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [discoveredModels, setDiscoveredModels] = useState<Array<{ id: string; name: string }>>([]);
-  const [testFeedback, setTestFeedback] = useState<{ ok: boolean; message: string; latencyMs?: number } | null>(null);
+  const [testFeedback, setTestFeedback] = useState<{
+    ok: boolean;
+    message: string;
+    actionHint?: string;
+    latencyMs?: number;
+  } | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -105,6 +110,7 @@ export function ProviderModal({
         ok: boolean;
         latencyMs: number;
         message: string;
+        actionHint?: string;
         discoveredModels: Array<{ id: string; name: string }>;
       }>(`/api/providers/${selectedId}/test`, {
         method: 'POST',
@@ -119,7 +125,12 @@ export function ProviderModal({
           apiKey: apiKey.trim() || undefined,
         }),
       });
-      setTestFeedback({ ok: res.ok, message: res.message, latencyMs: res.latencyMs });
+      setTestFeedback({
+        ok: res.ok,
+        message: res.message,
+        actionHint: res.actionHint,
+        latencyMs: res.latencyMs,
+      });
       if (res.discoveredModels.length > 0) {
         setDiscoveredModels(res.discoveredModels);
         if (!modelId || !res.discoveredModels.some((m) => m.id === modelId)) {
@@ -300,6 +311,11 @@ export function ProviderModal({
                   {testFeedback.latencyMs !== undefined ? ` (${testFeedback.latencyMs}ms)` : ''}
                 </span>
               </div>
+              {testFeedback.actionHint && (
+                <div style={{ marginTop: 4, fontSize: 12, color: 'var(--text-secondary)' }}>
+                  {testFeedback.actionHint}
+                </div>
+              )}
             </div>
           )}
 
