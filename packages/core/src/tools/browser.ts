@@ -76,12 +76,14 @@ export class CdpBrowserSession {
     this.userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'haska-browser-'));
     const args = [
       '--headless=new',
+      '--remote-debugging-address=127.0.0.1',
       '--remote-debugging-port=0',
       `--user-data-dir=${this.userDataDir}`,
       '--no-first-run',
       '--no-default-browser-check',
       '--disable-background-networking',
       '--disable-sync',
+      '--disable-extensions',
       '--disable-gpu',
       '--disable-dev-shm-usage',
       '--window-size=1280,800',
@@ -92,26 +94,50 @@ export class CdpBrowserSession {
     args.push('about:blank');
 
     this.proc = spawn(binary, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    const activePortFile = path.join(this.userDataDir, 'DevToolsActivePort');
 
     const devToolsWsUrl = await new Promise<string>((resolve, reject) => {
-      const timeout = setTimeout(() => reject(new Error('Timed out waiting for Chromium DevTools endpoint.')), 15_000);
+      let settled = false;
+      const done = (fn: () => void) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeout);
+        clearInterval(portPoller);
+        fn();
+      };
+
+      const timeout = setTimeout(
+        () => done(() => reject(new Error(`Timed out waiting for Chromium DevTools endpoint. stderr: ${stderrAcc.slice(-300)}`))),
+        25_000,
+      );
       let stderrAcc = '';
+
+      const portPoller = setInterval(() => {
+        if (!fs.existsSync(activePortFile)) return;
+        try {
+          const lines = fs.readFileSync(activePortFile, 'utf8').trim().split(/\r?\n/);
+          const p = lines[0]?.trim();
+          const wsPath = lines[1]?.trim();
+          if (p && /^\d+$/.test(p) && wsPath) {
+            done(() => resolve(`ws://127.0.0.1:${p}${wsPath}`));
+          }
+        } catch {
+          // Wait for file write to complete.
+        }
+      }, 150);
 
       this.proc?.stderr?.on('data', (chunk: Buffer) => {
         stderrAcc += chunk.toString('utf8');
-        const match = stderrAcc.match(/DevTools listening on (ws:\/\/127\.0\.0\.1:\d+\/devtools\/browser\/[^\s]+)/);
+        const match = stderrAcc.match(/DevTools listening on (ws:\/\/(?:127\.0\.0\.1|\[::1\]):\d+\/devtools\/browser\/[^\s]+)/);
         if (match?.[1]) {
-          clearTimeout(timeout);
-          resolve(match[1]);
+          done(() => resolve(match[1]!));
         }
       });
       this.proc?.on('exit', (code) => {
-        clearTimeout(timeout);
-        reject(new Error(`Chromium exited early with code ${code}: ${stderrAcc.slice(-400)}`));
+        done(() => reject(new Error(`Chromium exited early with code ${code}: ${stderrAcc.slice(-400)}`)));
       });
       this.proc?.on('error', (err) => {
-        clearTimeout(timeout);
-        reject(err);
+        done(() => reject(err));
       });
     });
 
