@@ -1,0 +1,47 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+build/
+release/
+out/
+*.tsbuildinfo
+
+# Logs & runtime state
+*.log
+npm-debug.log*
+pnpm-debug.log*
+.haska-agent/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+audit.jsonl
+vault.enc.json
+
+# Environment & secrets — NEVER commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+credentials.json
+
+# Coverage & test artifacts
+coverage/
+.vitest/
+test-results/
+tmp/
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/*
+!.vscode/extensions.json
