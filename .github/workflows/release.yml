@@ -71,7 +71,7 @@ jobs:
         include:
           - os: ubuntu-latest
             cmd: dist:linux
-          - os: macos-14
+          - os: macos-latest
             cmd: dist:mac
           - os: windows-latest
             cmd: dist:win
