@@ -78,8 +78,10 @@ Every user request executes inside a deterministic, cancellable loop (`AgentEngi
 - **Local Daemon Hardening**:
   - `@haska-agent/server` binds exclusively to `127.0.0.1` (never `0.0.0.0` by default).
   - Every API request requires `Authorization: Bearer <ephemeral-token>` (or `X-Haska-Token`), plus strict `Origin`/`Host` validation to mitigate DNS rebinding and CSWSH attacks.
-- **Electron Hardening**:
-  - `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, strict Content-Security-Policy, and external links restricted to `https://` / `http://`.
+- **Electron Hardening & Portable Mode**:
+  - `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, strict Content-Security-Policy, filtered external navigation, Windows AppUserModelID (`com.haska.agent`), graceful `before-quit`/`SIGINT`/`SIGTERM` shutdown, and automatic portable data isolation (`PORTABLE_EXECUTABLE_DIR/haska-agent-data` with read-only fallback).
+- **HASKA SIGNAL Motion Architecture**:
+  - Lightweight GPU-composited SVG + CSS startup choreography driven by real initialization stages (`health` → `providers` → `sessions` → `ready`), honoring OS `prefers-reduced-motion`, user motion settings, and instant Skip. See [motion-and-accessibility.md](./motion-and-accessibility.md).
 
 ---
 

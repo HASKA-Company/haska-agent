@@ -1,8 +1,10 @@
 # HASKA Agent
 
-**Open-source, multi-provider, general-purpose AI agent for Desktop and CLI — built by HASKA Company with native Arabic (RTL) and English (LTR) support.**
+**Your Models. Your Tools. Your Control.**
 
-[العربية (Arabic README)](./README.ar.md) · [Quick Start (EN)](./docs/quick-start.en.md) · [البدء السريع (AR)](./docs/quick-start.ar.md) · [Installation](./docs/installation.md) · [Providers](./docs/providers.md) · [Architecture](./docs/architecture.md) · [Security Model](./docs/security-model.md)
+Open-source, multi-provider, general-purpose AI agent for Windows, macOS, Linux Desktop, and CLI — built by HASKA Company with native Arabic (RTL) and English (LTR) support and the original **HASKA SIGNAL** motion identity.
+
+[العربية (Arabic README)](./README.ar.md) · [Quick Start (EN)](./docs/quick-start.en.md) · [البدء السريع (AR)](./docs/quick-start.ar.md) · [Windows Guide](./docs/windows-installation.md) · [Windows Compatibility Report](./docs/windows-compatibility-report.md) · [Motion & Accessibility](./docs/motion-and-accessibility.md) · [Providers](./docs/providers.md) · [Architecture](./docs/architecture.md) · [Security Model](./docs/security-model.md)
 
 ---
 
@@ -23,9 +25,9 @@ HASKA Agent combines the practical execution power of modern autonomous coding a
 
 ### 1. Desktop App (Windows / macOS / Linux)
 Download the verified installer for your platform from [GitHub Releases](https://github.com/HASKA-Company/haska-agent/releases):
-- Windows: `.exe` installer or portable executable
-- macOS: `.dmg`
-- Linux: `.AppImage` or `.deb`
+- **Windows (First-Class)**: `haska-agent-win-x64-setup.exe` (user-level installer, no admin required by default) or `haska-agent-win-x64-portable.exe` (zero-install portable edition). See [Windows Installation Guide](./docs/windows-installation.md).
+- **macOS (Apple Silicon)**: `.dmg` / `.zip`
+- **Linux**: `.AppImage` or `.deb`
 
 Open **HASKA Agent** → **Providers & API Keys** → select your provider (**MiraiAPI**, **MWAPI**, **Anthropic**, **OpenAI**, **Ollama**, or **Custom**) → paste your API key → click **Test Connection** → select a model → start working.
 
@@ -35,7 +37,8 @@ Install from verified GitHub Releases (requires Node.js >= 22):
 ```bash
 curl -fsSL https://raw.githubusercontent.com/HASKA-Company/haska-agent/main/scripts/install.sh | bash
 haska doctor
-haska provider set miraiapi --api-key "sk-your-key" --activate
+# Interactive hidden API key entry (never saved to shell history):
+haska provider set miraiapi --activate
 haska
 ```
 

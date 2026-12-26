@@ -441,7 +441,7 @@ describe('End-to-End Agent Lifecycle Tests', () => {
     const docOut = execFileSync(process.execPath, [cliEntry, 'doctor'], { encoding: 'utf8', env });
     const docJson = JSON.parse(docOut) as { haskaHome: string; version: string };
     expect(docJson.haskaHome).toBe(isolatedHaskaHome);
-    expect(docJson.version).toBe('0.1.0');
+    expect(docJson.version).toBe('0.2.0');
 
     execFileSync(
       process.execPath,
