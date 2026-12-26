@@ -4,6 +4,7 @@ import http from 'node:http';
 import path from 'node:path';
 import {
   AgentEngine,
+  ProviderApiError,
   ProviderClient,
   buildModelInfo,
   detectChromiumBinary,
@@ -205,13 +206,31 @@ export async function startHaskaServer(options: HaskaServerOptions): Promise<Run
       if (method === 'GET' && pathname === '/api/health') {
         sendJson(res, 200, {
           ok: true,
-          version: '0.1.0',
+          version: '0.2.0',
+          platform: process.platform,
+          arch: process.arch,
+          portableMode: process.env.HASKA_PORTABLE_MODE === '1',
           haskaHome: engine.store.haskaHome,
           storageBackend: engine.store.getStorageBackend(),
           vaultBackend: engine.vault.getBackendKind(),
           browserDetected: Boolean(detectChromiumBinary()),
           desktopCapabilities: detectDesktopCapabilities(),
         });
+        return;
+      }
+
+      // Emergency Stop — immediately aborts active runs, stops background tasks, denies pending approvals & optionally reverts to Workspace mode
+      if (method === 'POST' && pathname === '/api/emergency-stop') {
+        const body = await readJsonBody(req);
+        for (const resolver of pendingApprovals.values()) {
+          resolver('deny');
+        }
+        pendingApprovals.clear();
+        const result = await engine.emergencyStop({
+          sessionId: typeof body.sessionId === 'string' ? body.sessionId : undefined,
+          revertToSafeMode: body.revertToSafeMode !== false,
+        });
+        sendJson(res, 200, { ok: true, ...result });
         return;
       }
 
@@ -492,11 +511,22 @@ export async function startHaskaServer(options: HaskaServerOptions): Promise<Run
             },
           });
         } catch (err) {
-          sendSse({
-            type: 'error',
-            code: 'turn_failed',
-            message: redactText(err instanceof Error ? err.message : String(err)),
-          });
+          if (err instanceof ProviderApiError) {
+            sendSse({
+              type: 'error',
+              code: err.code,
+              message: err.message,
+              retryable: err.retryable,
+              requiresKeyReplacement: err.requiresKeyReplacement,
+              actionHint: err.actionHint,
+            });
+          } else {
+            sendSse({
+              type: 'error',
+              code: 'turn_failed',
+              message: redactText(err instanceof Error ? err.message : String(err)),
+            });
+          }
         } finally {
           if (!res.writableEnded) {
             res.write('data: [DONE]\n\n');

@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { spawn, type ChildProcess } from 'node:child_process';
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { validatePathAccess } from '../security/path-guard.js';
 import { redactText } from '../security/redaction.js';
 import type { RegisteredTool, ToolExecutionContext } from './filesystem.js';
@@ -17,19 +17,88 @@ interface BackgroundTaskRecord {
   child: ChildProcess;
 }
 
+function resolveShellInvocation(command: string): { shell: string; args: string[]; detached: boolean } {
+  if (process.platform === 'win32') {
+    const utf8Preamble =
+      '[Console]::InputEncoding = [Console]::OutputEncoding = [System.Text.Encoding]::UTF8; ' +
+      '$OutputEncoding = [System.Text.Encoding]::UTF8; ';
+    return {
+      shell: 'powershell.exe',
+      args: ['-NoProfile', '-NonInteractive', '-Command', `${utf8Preamble}${command}`],
+      detached: false,
+    };
+  }
+  return {
+    shell: '/bin/bash',
+    args: ['-lc', command],
+    detached: true,
+  };
+}
+
+/**
+ * Cleanly terminates a spawned command AND all of its child processes on both Windows and POSIX.
+ */
+export function terminateProcessTree(child: ChildProcess): void {
+  const pid = child.pid;
+  if (!pid) {
+    try {
+      child.kill('SIGTERM');
+    } catch {
+      // Ignore.
+    }
+    return;
+  }
+
+  if (process.platform === 'win32') {
+    try {
+      execFileSync('taskkill.exe', ['/PID', String(pid), '/T', '/F'], {
+        stdio: 'ignore',
+        timeout: 4000,
+      });
+      return;
+    } catch {
+      try {
+        child.kill();
+      } catch {
+        // Ignore.
+      }
+      return;
+    }
+  }
+
+  // POSIX: kill entire process group when detached, fallback to single PID.
+  try {
+    process.kill(-pid, 'SIGTERM');
+  } catch {
+    try {
+      child.kill('SIGTERM');
+    } catch {
+      // Ignore.
+    }
+  }
+  setTimeout(() => {
+    try {
+      process.kill(-pid, 'SIGKILL');
+    } catch {
+      try {
+        if (!child.killed) child.kill('SIGKILL');
+      } catch {
+        // Ignore.
+      }
+    }
+  }, 1500).unref();
+}
+
 export class BackgroundTaskManager {
   private readonly tasks = new Map<string, BackgroundTaskRecord>();
 
   public start(command: string, cwd: string): { id: string; pid?: number } {
     const id = `bg_${crypto.randomBytes(4).toString('hex')}`;
-    const shell = process.platform === 'win32' ? 'powershell.exe' : '/bin/bash';
-    const shellArgs =
-      process.platform === 'win32'
-        ? ['-NoProfile', '-NonInteractive', '-Command', command]
-        : ['-lc', command];
+    const inv = resolveShellInvocation(command);
 
-    const child = spawn(shell, shellArgs, {
+    const child = spawn(inv.shell, inv.args, {
       cwd,
+      detached: inv.detached,
       stdio: ['ignore', 'pipe', 'pipe'],
       env: sanitizeChildEnv(),
     });
@@ -81,20 +150,7 @@ export class BackgroundTaskManager {
     const rec = this.tasks.get(id);
     if (!rec) return false;
     rec.status = 'stopped';
-    try {
-      rec.child.kill('SIGTERM');
-      setTimeout(() => {
-        if (!rec.child.killed) {
-          try {
-            rec.child.kill('SIGKILL');
-          } catch {
-            // Ignore.
-          }
-        }
-      }, 2000).unref();
-    } catch {
-      // Ignore.
-    }
+    terminateProcessTree(rec.child);
     return true;
   }
 
@@ -109,6 +165,7 @@ function sanitizeChildEnv(): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env };
   // Never pass internal HASKA daemon tokens into user shell commands.
   delete env.HASKA_SERVER_TOKEN;
+  delete env.HASKA_DESKTOP_TOKEN;
   return env;
 }
 
@@ -135,14 +192,10 @@ export async function runCommandExec(
       return;
     }
 
-    const shell = process.platform === 'win32' ? 'powershell.exe' : '/bin/bash';
-    const shellArgs =
-      process.platform === 'win32'
-        ? ['-NoProfile', '-NonInteractive', '-Command', command]
-        : ['-lc', command];
-
-    const child = spawn(shell, shellArgs, {
+    const inv = resolveShellInvocation(command);
+    const child = spawn(inv.shell, inv.args, {
       cwd,
+      detached: inv.detached,
       stdio: ['ignore', 'pipe', 'pipe'],
       env: sanitizeChildEnv(),
     });
@@ -153,31 +206,14 @@ export async function runCommandExec(
     let cancelled = false;
     let settled = false;
 
-    const killChild = () => {
-      try {
-        child.kill('SIGTERM');
-        setTimeout(() => {
-          if (!child.killed) {
-            try {
-              child.kill('SIGKILL');
-            } catch {
-              // Ignore.
-            }
-          }
-        }, 1500).unref();
-      } catch {
-        // Ignore.
-      }
-    };
-
     const timer = setTimeout(() => {
       timedOut = true;
-      killChild();
+      terminateProcessTree(child);
     }, timeoutMs);
 
     const onAbort = () => {
       cancelled = true;
-      killChild();
+      terminateProcessTree(child);
     };
     signal.addEventListener('abort', onAbort, { once: true });
 
@@ -222,7 +258,7 @@ export function createTerminalTools(bgManager: BackgroundTaskManager): Registere
       definition: {
         name: 'run_command',
         description:
-          'Execute a shell command within the user OS privileges (no automatic privilege escalation). Supports timeout and cancellation.',
+          'Execute a shell command (PowerShell UTF-8 on Windows, bash on Linux/macOS) strictly within user OS privileges. Supports timeout and full process-tree cancellation.',
         riskCategory: 'shell',
         inputSchema: {
           type: 'object',
@@ -301,7 +337,7 @@ export function createTerminalTools(bgManager: BackgroundTaskManager): Registere
     {
       definition: {
         name: 'stop_background_task',
-        description: 'Terminate a running background task.',
+        description: 'Terminate a running background task and its entire process tree.',
         riskCategory: 'write',
         inputSchema: {
           type: 'object',

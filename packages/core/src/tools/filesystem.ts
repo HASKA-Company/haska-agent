@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { PermissionMode, ToolDefinition } from '../types/index.js';
-import { validatePathAccess } from '../security/path-guard.js';
+import { toFsSafePath, validatePathAccess } from '../security/path-guard.js';
 
 export interface ToolExecutionContext {
   workspaceRoot: string;
@@ -29,7 +29,7 @@ function resolveSafe(
   if (!check.allowed) {
     throw new Error(check.reason ?? 'Path access denied.');
   }
-  return check.resolvedPath;
+  return toFsSafePath(check.resolvedPath);
 }
 
 function globToRegex(pattern: string): RegExp {

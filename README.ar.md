@@ -1,8 +1,10 @@
 # HASKA Agent — وكيل الذكاء الاصطناعي المفتوح المصدر من HASKA
 
-**وكيل ذكاء اصطناعي عام ومتعدد النماذج والمزودين لسطح المكتب والتيرمنال (CLI)، مفتوح المصدر وتابع لشركة HASKA، بدعم أصيل للغتين العربية (RTL) والإنجليزية (LTR).**
+**نماذجك. أدواتك. تحكمك الكامل. — Your Models. Your Tools. Your Control.**
 
-[English README](./README.md) · [دليل البدء السريع (AR)](./docs/quick-start.ar.md) · [التثبيت](./docs/installation.md) · [المزودون](./docs/providers.md) · [النموذج الأمني](./docs/security-model.md) · [قوالب التسليم لعملاء متجر HASKA](./docs/customer-delivery/template-ar.md)
+وكيل ذكاء اصطناعي عام ومتعدد النماذج والمزودين لـ Windows وmacOS وLinux والتيرمنال (CLI)، مفتوح المصدر وتابع لشركة HASKA، بدعم أصيل للغتين العربية (RTL) والإنجليزية (LTR) وهوية حركية أصلية (**HASKA SIGNAL**).
+
+[English README](./README.md) · [دليل البدء السريع (AR)](./docs/quick-start.ar.md) · [دليل Windows](./docs/windows-installation.md) · [تقرير توافق Windows](./docs/windows-compatibility-report.md) · [الحركة وإمكانية الوصول](./docs/motion-and-accessibility.md) · [المزودون](./docs/providers.md) · [النموذج الأمني](./docs/security-model.md) · [قوالب التسليم لعملاء متجر HASKA](./docs/customer-delivery/template-ar.md)
 
 ---
 
@@ -26,6 +28,10 @@
 
 ### 1. تطبيق سطح المكتب (Windows / macOS / Linux)
 نزّل المثبّت الرسمي المناسب لنظامك من صفحة [الإصدارات على GitHub](https://github.com/HASKA-Company/haska-agent/releases):
+- **Windows (دعم من الدرجة الأولى)**: المثبّت الرسمي `haska-agent-win-x64-setup.exe` (تثبيت على مستوى المستخدم بدون صلاحيات مسؤول افتراضيًا) أو النسخة المحمولة `haska-agent-win-x64-portable.exe` (تشغيل مباشر بدون تثبيت). راجع [دليل Windows](./docs/windows-installation.md).
+- **macOS (Apple Silicon)**: `.dmg` / `.zip`
+- **Linux**: `.AppImage` أو `.deb`
+
 1. افتح تطبيق **HASKA Agent**.
 2. اضغط على **المزودون ومفاتيح API** واختر المزود (مثل **MiraiAPI** أو **MWAPI** أو **Anthropic** أو **OpenAI**).
 3. الصق مفتاح API واضغط **اختبار الاتصال**.
@@ -38,7 +44,8 @@
 ```bash
 curl -fsSL https://raw.githubusercontent.com/HASKA-Company/haska-agent/main/scripts/install.sh | bash
 haska doctor
-haska provider set miraiapi --api-key "sk-your-key" --activate
+# إدخال مفتاح API بطريقة مخفية وآمنة دون حفظه في سجل الأوامر:
+haska provider set miraiapi --activate
 haska
 ```
 

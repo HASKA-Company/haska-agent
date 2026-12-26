@@ -1,6 +1,6 @@
 {
   "name": "haska-agent",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "HASKA Agent — Open-source, multi-provider, general-purpose AI agent for Desktop and CLI with native Arabic (RTL) & English (LTR) support.",
   "license": "Apache-2.0",

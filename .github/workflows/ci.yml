@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, "feat/**"]
   pull_request:
     branches: [main]
 
@@ -59,3 +59,67 @@ jobs:
       - name: Run performance benchmark (Linux)
         if: matrix.os == 'ubuntu-latest'
         run: pnpm benchmark
+
+  windows-installer-smoke:
+    name: Windows Setup, Portable, Update & Uninstall Smoke Test
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies (with Electron)
+        run: pnpm install --frozen-lockfile
+
+      - name: Build workspace & Windows Setup + Portable executables
+        run: |
+          pnpm build
+          pnpm --filter @haska-agent/desktop dist:win
+
+      - name: Execute real Windows Setup, Portable, Update & Uninstall smoke tests
+        shell: pwsh
+        run: ./scripts/windows-install-smoke.ps1
+
+  linux-desktop-smoke:
+    name: Linux Desktop Packaging & Headless Launch Smoke Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies (with Electron)
+        run: pnpm install --frozen-lockfile
+
+      - name: Build Linux AppImage & deb
+        run: |
+          pnpm build
+          pnpm --filter @haska-agent/desktop dist:linux
+
+      - name: Smoke-launch packaged Linux Desktop binary under Xvfb
+        env:
+          HASKA_VAULT_BACKEND: file
+        run: |
+          TMP_HOME=$(mktemp -d)
+          HASKA_HOME="$TMP_HOME" xvfb-run -a ./apps/desktop/release/linux-unpacked/haska-agent --no-sandbox --smoke-verify
+          rm -rf "$TMP_HOME"

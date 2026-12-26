@@ -32,6 +32,8 @@ export function createDefaultConfig(): HaskaConfig {
     permissionMode: 'workspace',
     language: 'en',
     theme: 'dark',
+    motionPreference: 'auto',
+    introCompleted: false,
     providers: buildDefaultProvidersMap(),
     mcpServers: [],
     networkPolicy: { ...DEFAULT_NETWORK_POLICY },

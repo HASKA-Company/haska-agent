@@ -3,8 +3,10 @@ export type UiLang = 'en' | 'ar';
 export interface TranslationStrings {
   appName: string;
   tagline: string;
+  signatureTagline: string;
   newSession: string;
   sessions: string;
+  searchSessions: string;
   noSessions: string;
   workspace: string;
   openFolder: string;
@@ -35,6 +37,10 @@ export interface TranslationStrings {
   directConnectionBanner: string;
   send: string;
   stop: string;
+  emergencyStop: string;
+  emergencyStopDesc: string;
+  returnSafeMode: string;
+  fullAccessBanner: string;
   composerPlaceholder: string;
   thinking: string;
   executionPlan: string;
@@ -48,6 +54,13 @@ export interface TranslationStrings {
   usageSummary: string;
   estCost: string;
   extensions: string;
+  settingsAbout: string;
+  motionSection: string;
+  replayIntro: string;
+  skipIntro: string;
+  runtimeDiagnostics: string;
+  portableEdition: string;
+  installedEdition: string;
   mcpServers: string;
   skills: string;
   auditLog: string;
@@ -58,6 +71,12 @@ export interface TranslationStrings {
   step1: string;
   step2: string;
   step3: string;
+  activityThinking: string;
+  activityRunning: string;
+  activityApproval: string;
+  activityStreaming: string;
+  initStages: Record<'connecting' | 'providers' | 'sessions' | 'ready', string>;
+  motionOptions: Record<'auto' | 'full' | 'reduced' | 'off', string>;
   modes: Record<string, { label: string; desc: string }>;
   profiles: Record<string, string>;
   efforts: Record<string, string>;
@@ -66,9 +85,11 @@ export interface TranslationStrings {
 export const TRANSLATIONS: Record<UiLang, TranslationStrings> = {
   en: {
     appName: 'HASKA Agent',
-    tagline: 'Autonomous Multi-Provider AI Workspace',
+    tagline: 'Your Models. Your Tools. Your Control.',
+    signatureTagline: 'Your Models. Your Tools. Your Control.',
     newSession: 'New Session',
     sessions: 'Sessions',
+    searchSessions: 'Filter sessions...',
     noSessions: 'No saved sessions yet.',
     workspace: 'Workspace',
     openFolder: 'Change Folder',
@@ -80,7 +101,7 @@ export const TRANSLATIONS: Record<UiLang, TranslationStrings> = {
     mode: 'Permissions',
     apiKeys: 'Providers & API Keys',
     setupProvider: 'Configure API Key',
-    replaceKey: 'Replace Key',
+    replaceKey: 'Replace API Key',
     keyConfigured: 'Key Stored',
     keyMissing: 'Key Needed',
     localNoKey: 'Local (No Key)',
@@ -99,7 +120,11 @@ export const TRANSLATIONS: Record<UiLang, TranslationStrings> = {
     directConnectionBanner: 'Direct connection from your device to your chosen API provider — never routed via HASKA servers.',
     send: 'Run',
     stop: 'Stop',
-    composerPlaceholder: 'Describe a task — code, files, terminal commands, research, browser automation, or analysis...',
+    emergencyStop: 'Emergency Stop',
+    emergencyStopDesc: 'Immediately aborts all active turns, stops background tasks, closes browser sessions, and reverts permissions to safe Workspace mode.',
+    returnSafeMode: 'Return to Workspace',
+    fullAccessBanner: 'Full Access active (OS user privileges — no silent elevation). Destructive operations still require confirmation.',
+    composerPlaceholder: 'Describe a task — code, files, PowerShell/terminal commands, research, browser automation, or analysis...',
     thinking: 'Reasoning Trace',
     executionPlan: 'Execution Plan',
     approvalRequired: 'Action Approval Required',
@@ -112,22 +137,45 @@ export const TRANSLATIONS: Record<UiLang, TranslationStrings> = {
     usageSummary: 'Session Usage',
     estCost: 'Est. Cost',
     extensions: 'MCP, Skills & Audit',
+    settingsAbout: 'Settings & About',
+    motionSection: 'Startup Motion (HASKA SIGNAL)',
+    replayIntro: 'Replay Intro',
+    skipIntro: 'Skip',
+    runtimeDiagnostics: 'Runtime & Security Diagnostics',
+    portableEdition: 'Portable Edition',
+    installedEdition: 'Installed Edition',
     mcpServers: 'MCP Servers',
     skills: 'Skills (SKILL.md)',
     auditLog: 'Security Audit Log',
     close: 'Close',
     deleteSession: 'Delete',
-    quickStartTitle: 'Ready to execute real tasks',
-    quickStartSubtitle: 'Select your API provider, add your key, verify the connection, and start working immediately.',
+    quickStartTitle: 'Your Models. Your Tools. Your Control.',
+    quickStartSubtitle: 'Select your API provider, add your key, verify the connection, and start executing real tasks immediately.',
     step1: '1. Choose Provider (MiraiAPI, MWAPI, Anthropic, OpenAI, Ollama, or Custom)',
-    step2: '2. Paste API key & run live connection test',
-    step3: '3. Select model, permissions & run tasks',
+    step2: '2. Paste API key & run live connection test + model discovery',
+    step3: '3. Select model, reasoning effort & permissions, then run tasks',
+    activityThinking: 'Reasoning...',
+    activityRunning: 'Executing tool',
+    activityApproval: 'Awaiting your approval',
+    activityStreaming: 'Responding...',
+    initStages: {
+      connecting: 'Connecting to local engine...',
+      providers: 'Loading providers & credential vault...',
+      sessions: 'Restoring workspace sessions...',
+      ready: 'Workspace ready',
+    },
+    motionOptions: {
+      auto: 'Auto (OS)',
+      full: 'Full',
+      reduced: 'Reduced',
+      off: 'Off',
+    },
     modes: {
       read_only: { label: 'Read Only', desc: 'Inspect files & analyze without modifications.' },
       plan: { label: 'Plan Mode', desc: 'Research and create structured execution plans only.' },
       workspace: { label: 'Workspace', desc: 'Least-privilege default: asks approval before edits or commands.' },
       auto_approve: { label: 'Auto Approve', desc: 'Auto-runs safe workspace edits & commands; confirms destructive ops.' },
-      full_access: { label: 'Full Access', desc: 'Enables cross-workspace, browser & desktop control within OS user privileges.' },
+      full_access: { label: 'Full Access', desc: 'Broad access within OS user account (no silent elevation).' },
     },
     profiles: {
       fast: 'Fast',
@@ -143,9 +191,11 @@ export const TRANSLATIONS: Record<UiLang, TranslationStrings> = {
   },
   ar: {
     appName: 'HASKA Agent',
-    tagline: 'مساحة عمل ذكية مستقلة ومتعددة المزودين',
+    tagline: 'نماذجك. أدواتك. تحكمك الكامل.',
+    signatureTagline: 'Your Models. Your Tools. Your Control.',
     newSession: 'جلسة جديدة',
     sessions: 'الجلسات',
+    searchSessions: 'تصفية الجلسات...',
     noSessions: 'لا توجد جلسات محفوظة بعد.',
     workspace: 'مجلد العمل',
     openFolder: 'تغيير المجلد',
@@ -176,7 +226,11 @@ export const TRANSLATIONS: Record<UiLang, TranslationStrings> = {
     directConnectionBanner: 'اتصال مباشر من جهازك إلى مزود API الذي تختاره — دون تمرير بياناتك عبر خوادم HASKA.',
     send: 'تنفيذ',
     stop: 'إيقاف',
-    composerPlaceholder: 'اكتب المهمة المطلوبة — برمجة، إدارة ملفات، أوامر تيرمنال، أتمتة المتصفح، تحليل بيانات...',
+    emergencyStop: 'إيقاف طارئ',
+    emergencyStopDesc: 'يوقف فورًا جميع الجلسات النشطة والمهام الخلفية والمتصفح ويعيد الصلاحيات إلى وضع مساحة العمل الآمن.',
+    returnSafeMode: 'العودة للوضع الآمن',
+    fullAccessBanner: 'وضع الوصول الكامل مفعّل (ضمن صلاحيات حساب النظام فقط دون رفع امتيازات). العمليات الحساسة ما زالت تتطلب تأكيدك.',
+    composerPlaceholder: 'اكتب المهمة المطلوبة — برمجة، إدارة ملفات، أوامر PowerShell/التيرمنال، أتمتة المتصفح، تحليل بيانات...',
     thinking: 'مسار التفكير',
     executionPlan: 'خطة التنفيذ',
     approvalRequired: 'مطلوب تأكيد العملية',
@@ -188,23 +242,46 @@ export const TRANSLATIONS: Record<UiLang, TranslationStrings> = {
     compactNow: 'ضغط السياق',
     usageSummary: 'الاستهلاك',
     estCost: 'التكلفة التقديرية',
-    extensions: 'MCP والمهارات والسجل الأمني',
+    extensions: 'MCP والمهارات والسجل',
+    settingsAbout: 'الإعدادات وحول التطبيق',
+    motionSection: 'حركة البداية (HASKA SIGNAL)',
+    replayIntro: 'إعادة عرض المقدمة',
+    skipIntro: 'تخطي',
+    runtimeDiagnostics: 'تشخيص البيئة والأمان',
+    portableEdition: 'الإصدار المحمول (Portable)',
+    installedEdition: 'الإصدار المثبّت',
     mcpServers: 'خوادم MCP',
     skills: 'المهارات (SKILL.md)',
     auditLog: 'سجل التدقيق الأمني',
     close: 'إغلاق',
     deleteSession: 'حذف',
-    quickStartTitle: 'جاهز لتنفيذ المهام الحقيقية',
-    quickStartSubtitle: 'اختر مزود API، أدخل مفتاحك، اختبر الاتصال، وابدأ العمل فورًا.',
+    quickStartTitle: 'نماذجك. أدواتك. تحكمك الكامل.',
+    quickStartSubtitle: 'اختر مزود API، أدخل مفتاحك، اختبر الاتصال، وابدأ تنفيذ المهام الحقيقية فورًا.',
     step1: '١. اختر المزود (MiraiAPI أو MWAPI أو Anthropic أو OpenAI أو Ollama أو مخصص)',
-    step2: '٢. أدخل مفتاح API واضغط اختبار الاتصال',
-    step3: '٣. اختر النموذج ومستوى الصلاحيات وابدأ التنفيذ',
+    step2: '٢. أدخل مفتاح API واضغط اختبار الاتصال لاكتشاف النماذج',
+    step3: '٣. اختر النموذج ومستوى التفكير والصلاحيات وابدأ التنفيذ',
+    activityThinking: 'جارٍ التفكير...',
+    activityRunning: 'جارٍ تنفيذ الأداة',
+    activityApproval: 'بانتظار موافقتك',
+    activityStreaming: 'جارٍ صياغة الرد...',
+    initStages: {
+      connecting: 'جارٍ الاتصال بالمحرك المحلي...',
+      providers: 'جارٍ تحميل المزودين وخزينة المفاتيح...',
+      sessions: 'جارٍ استعادة جلسات العمل...',
+      ready: 'مساحة العمل جاهزة',
+    },
+    motionOptions: {
+      auto: 'تلقائي (النظام)',
+      full: 'كامل',
+      reduced: 'مخفّف',
+      off: 'إيقاف',
+    },
     modes: {
       read_only: { label: 'قراءة فقط', desc: 'فحص الملفات والتحليل دون أي تعديلات.' },
       plan: { label: 'وضع التخطيط', desc: 'البحث وإعداد خطة تنفيذ منظمة فقط دون تعديل.' },
       workspace: { label: 'مساحة العمل', desc: 'الوضع الافتراضي الآمن: يطلب موافقتك قبل التعديل أو تنفيذ الأوامر.' },
       auto_approve: { label: 'موافقة تلقائية', desc: 'تنفيذ تلقائي آمن داخل مساحة العمل مع تأكيد العمليات الحساسة.' },
-      full_access: { label: 'وصول كامل', desc: 'يتيح التحكم الموسع بالمتصفح وسطح المكتب ضمن صلاحيات المستخدم فقط.' },
+      full_access: { label: 'وصول كامل', desc: 'وصول موسّع ضمن صلاحيات مستخدم النظام فقط دون رفع امتيازات تلقائي.' },
     },
     profiles: {
       fast: 'سريع',

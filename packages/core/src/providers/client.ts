@@ -6,6 +6,7 @@ import type {
 import { DEFAULT_NETWORK_POLICY, validateOutboundUrl } from '../security/network-policy.js';
 import { redactText } from '../security/redaction.js';
 import { buildModelInfo } from './capabilities.js';
+import { classifyProviderError, type ProviderErrorCode } from './errors.js';
 import { getProviderTemplate } from './registry.js';
 import {
   executeAnthropicMessagesTurn,
@@ -18,6 +19,9 @@ import { executeOpenAiResponsesTurn } from './protocols/openai-responses.js';
 export interface ConnectionTestResult {
   ok: boolean;
   statusCode?: number;
+  errorCode?: ProviderErrorCode;
+  requiresKeyReplacement?: boolean;
+  actionHint?: string;
   latencyMs: number;
   discoveredModels: ModelInfo[];
   modelDiscoverySupported: boolean;
@@ -124,13 +128,12 @@ export class ProviderClient {
         if (req.signal?.aborted || (err instanceof Error && err.name === 'AbortError' && !timeoutController.signal.aborted)) {
           throw err;
         }
-        const status = (err as { status?: number })?.status;
-        const retryable = status === undefined || RETRYABLE_STATUSES.has(status);
+        const classified = classifyProviderError(err, req.provider.name, req.apiKey ? [req.apiKey] : []);
+        const retryable =
+          classified.retryable &&
+          (classified.statusCode === undefined || RETRYABLE_STATUSES.has(classified.statusCode));
         if (!retryable || attempt >= this.maxRetries) {
-          const msg = err instanceof Error ? err.message : String(err);
-          const safeError = new Error(redactText(msg, req.apiKey ? [req.apiKey] : []));
-          (safeError as Error & { status?: number }).status = status;
-          throw safeError;
+          throw classified;
         }
 
         const retryAfterHeader = (err as { retryAfter?: string | null })?.retryAfter;
@@ -260,14 +263,24 @@ export class ProviderClient {
       };
     }
 
-    if (discovery.statusCode === 401 || discovery.statusCode === 403) {
+    if (discovery.statusCode === 401 || discovery.statusCode === 402 || discovery.statusCode === 403) {
+      const classified = classifyProviderError(
+        Object.assign(new Error(discovery.error || `HTTP ${discovery.statusCode}`), {
+          status: discovery.statusCode,
+        }),
+        provider.name,
+        apiKey ? [apiKey] : [],
+      );
       return {
         ok: false,
         statusCode: discovery.statusCode,
+        errorCode: classified.code,
+        requiresKeyReplacement: classified.requiresKeyReplacement,
+        actionHint: classified.actionHint,
         latencyMs,
         discoveredModels: [],
         modelDiscoverySupported: discovery.supported,
-        message: `Authentication failed (HTTP ${discovery.statusCode}). Verify your API key or replace an expired key.`,
+        message: classified.message,
       };
     }
 

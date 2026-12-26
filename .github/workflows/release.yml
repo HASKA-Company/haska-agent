@@ -50,7 +50,6 @@ jobs:
           cp -r packages/server/dist packages/server/package.json release-assets/cli-stage/packages/server/
           cp -r packages/cli/dist packages/cli/package.json release-assets/cli-stage/packages/cli/
           cp -r apps/web/dist release-assets/cli-stage/apps/web/
-          # Wire local workspace imports for zero-dependency standalone execution
           mkdir -p release-assets/cli-stage/node_modules/@haska-agent
           ln -s ../../packages/core release-assets/cli-stage/node_modules/@haska-agent/core
           ln -s ../../packages/server release-assets/cli-stage/node_modules/@haska-agent/server
@@ -94,6 +93,20 @@ jobs:
         run: |
           pnpm build
           pnpm --filter @haska-agent/desktop ${{ matrix.cmd }}
+
+      - name: Run Windows Setup, Portable, Update & Uninstall smoke verification
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        run: ./scripts/windows-install-smoke.ps1
+
+      - name: Run Linux Desktop headless launch smoke verification
+        if: matrix.os == 'ubuntu-latest'
+        env:
+          HASKA_VAULT_BACKEND: file
+        run: |
+          TMP_HOME=$(mktemp -d)
+          HASKA_HOME="$TMP_HOME" xvfb-run -a ./apps/desktop/release/linux-unpacked/haska-agent --no-sandbox --smoke-verify
+          rm -rf "$TMP_HOME"
 
       - uses: actions/upload-artifact@v4
         with:

@@ -103,7 +103,7 @@ describe('Real Browser CDP & Standalone CLI Install/Uninstall Tests', () => {
 
     const env = { ...process.env, HASKA_HOME: installHome, HASKA_BIN_DIR: installBin, HASKA_VAULT_BACKEND: 'file' };
     const doctorOut = execFileSync(binLink, ['doctor'], { encoding: 'utf8', env });
-    expect(JSON.parse(doctorOut).version).toBe('0.1.0');
+    expect(JSON.parse(doctorOut).version).toBe('0.2.0');
 
     // Run real uninstall.sh script with --purge-data
     execFileSync('bash', ['scripts/uninstall.sh', '--purge-data'], { encoding: 'utf8', env });

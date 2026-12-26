@@ -278,6 +278,6 @@ describe('Integration Tests: Multi-Protocol Providers, MCP & Authenticated Serve
     expect(okRes.status).toBe(200);
     const body = (await okRes.json()) as { ok: boolean; version: string };
     expect(body.ok).toBe(true);
-    expect(body.version).toBe('0.1.0');
+    expect(body.version).toBe('0.2.0');
   });
 });

@@ -9,9 +9,11 @@ HASKA Agent is engineered for clean, verifiable installation without touching yo
 Download the verified installer for your operating system from the official GitHub Releases page:
 
 - **URL**: `https://github.com/HASKA-Company/haska-agent/releases`
-- **Windows**: `HASKA Agent Setup <version>.exe` (NSIS installer) or portable `.exe`
-- **macOS**: `HASKA Agent-<version>.dmg`
-- **Linux**: `HASKA Agent-<version>.AppImage` or `.deb`
+- **Windows (First-Class)**: `haska-agent-win-x64-setup.exe` (NSIS user-level installer) or `haska-agent-win-x64-portable.exe` (zero-install portable edition) — see [Windows Installation Guide](./windows-installation.md)
+- **macOS (Apple Silicon)**: `haska-agent-<version>-mac-arm64.dmg` or `.zip`
+- **Linux**: `haska-agent-<version>-linux-x86_64.AppImage` or `haska-agent-<version>-linux-amd64.deb`
+
+> **Unsigned Build Notice**: Community releases are currently unsigned (no commercial EV Authenticode / Apple Developer notarization certificate configured in CI yet). Always verify the SHA256 checksum against `SHA256SUMS.txt` before running any installer.
 
 ### Verifying Downloaded Integrity (SHA256)
 
